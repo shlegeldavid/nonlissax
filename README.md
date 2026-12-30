@@ -6,17 +6,50 @@ I adapted this skill from [Nonhuman by Quan Duong](https://github.com/nagisanzen
 
 ## Why I made a separate version
 
-Nonhuman was consistently economical in my own trials. On changes with several independent conditions, I kept running into a problem with the [original rules](https://github.com/nagisanzenin/nonhuman/blob/8c9cfa016ea55b14a47764c5d93b54db4dd362cf/rules/AGENTS.md). They cap new tests at one per task and tell the agent to leave passing code alone. A green test suite sometimes gave me too little evidence that the whole contract still held.
-
-One example changed how I ask agents to test. I had an agent make a database query process records in batches. The implementation preserved both filters. Then I deliberately disabled one of them. **All 174 tests still passed.**
-
-That led to the question at the heart of this version.
+I wanted Nonhuman's low call count and tests I could trust when several conditions mattered independently. The [original rules](https://github.com/nagisanzenin/nonhuman/blob/8c9cfa016ea55b14a47764c5d93b54db4dd362cf/rules/AGENTS.md) cap new tests at one per task and tell the agent to leave passing code alone. I replaced that limit with a question.
 
 > Which test would fail if each required filter or guard vanished?
 
-In a follow-up run, a fresh agent with this skill wrote a test that checked each filter alone, both together, and a conflicting pair that should return nothing. I removed each filter in a separate copy. The test failed on the corresponding assertion both times and passed on the intact implementation.
+### Why I started with Nonhuman
 
-That's one example from my own work. The original can still be the cheaper choice. I'm willing to spend a little more when an extra check can show exactly what would break.
+I first asked GPT-6.3 Astra Medium to add a similarity search feature. Each agent got the same task. I supplied the skill rules directly for the last three runs. All four implementations passed 18 primary checks, and each agent's tests caught all four faults I deliberately introduced.
+
+| Instructions | Model calls | Estimated credits | Extra checks passed |
+| --- | ---: | ---: | ---: |
+| My usual instructions | 28 | 27.41 | 6/6 |
+| [Ponytail Full](https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md) | 32 | 29.60 | 5/6 |
+| Nonhuman | 14 | 14.12 | 5/6 |
+| My first prototype | 29 | 29.18 | 5/6 |
+
+Nonhuman matched Ponytail Full on these checks at less than half the estimated cost. My first prototype missed the same extra check and cost almost as much as Ponytail. I kept Nonhuman's approach to reducing calls.
+
+### What the passing checks missed
+
+Next I tried three tasks covering a summary, HTTP 404 responses, and batched database reads. Every implementation passed all 27 independent checks across the three tasks. Then I introduced three faults per task, one at a time, and ran the tests each agent had written or changed.
+
+| Instructions | Total model calls | Estimated credits | Faults caught by agent tests |
+| --- | ---: | ---: | ---: |
+| My usual instructions | 51 | 34.13 | 9/9 |
+| Nonhuman | 28 | 20.96 | 7/9 |
+| My second prototype | 43 | 27.83 | 9/9 |
+
+Nonhuman's tests missed a state change in the 404 scenario and a missing query filter. The second prototype caught both, but it took 15 more calls across the three tasks.
+
+### How the filter rule changed the result
+
+On the database task, a leaner prototype preserved both filters. When I deliberately disabled one, **all 174 project tests still passed**. That's when I added the question above.
+
+I repeated just that task in a fresh session. The agent loaded the current rules under their earlier name, `nonhuman-local`, without being told which fault I'd introduce.
+
+| Database task only | Model calls | Estimated credits | Faults caught by agent tests |
+| --- | ---: | ---: | ---: |
+| Nonhuman (earlier run) | 10 | 5.84 | 2/3 |
+| Leaner prototype before the filter rule | 9 | 6.35 | 2/3 |
+| nonlissax | 11 | 7.91 | 3/3 |
+
+The agent used one test to check each filter alone, both together, and a conflicting pair that should return nothing. I also removed each filter in a separate copy. The corresponding assertion failed both times. That's the trade-off I wanted. On this task, one extra call over Nonhuman bought a test that could catch a missing filter.
+
+These are single runs per task and configuration on one project. Only the first prototype ran alongside Ponytail. The final run used automatic skill loading, so I can't isolate the effect of one sentence. I estimated credits from token counts at 200 per million fresh input tokens, 10 per million cached input tokens, and 1,000 per million output tokens.
 
 ## What changes in practice
 
